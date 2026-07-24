@@ -1,0 +1,44 @@
+# Maven target
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# 日志
+logs/
+*.log
+
+# 环境变量
+.env
+.env.local
+.env.docker.local
+
+# Git
+.git/
+.gitignore
+
+# 文档（项目文档不参与构建）
+docs/
+
+# Nginx SSL 证书（运行时由 certbot 生成，不打包）
+nginx/ssl/*
+
+# Nginx 日志
+nginx/logs/
+
+# Docker 编排文件自身
+Dockerfile
+docker-compose.yml
+docker-compose.*.yml
+.dockerignore
+
+# 测试脚本
+src/main/resources/qa/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db

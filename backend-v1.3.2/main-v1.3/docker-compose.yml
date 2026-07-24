@@ -1,0 +1,217 @@
+# ============================================================
+# 校园跑腿系统 - Docker Compose 全容器化部署
+# 所有服务均以 Docker 容器运行，主机仅需安装 Docker
+#
+# 服务清单:
+#   mysql    - MySQL 8.0 数据库
+#   redis    - Redis 7 缓存
+#   rabbitmq - RabbitMQ 3.12 消息队列
+#   app      - Spring Boot 后端应用
+#   nginx    - Nginx 反向代理 + HTTPS 终端
+#
+# 内存预算（2核4G 服务器）:
+#   mysql    512m
+#   redis    192m
+#   rabbitmq 512m
+#   app      768m  (JVM -Xmx512m + 堆外)
+#   nginx     64m
+#   合计    2048m  (剩余 ~800m 给 OS + Docker)
+# ============================================================
+
+services:
+  # ==================== MySQL 数据库 ====================
+  mysql:
+    image: mysql:8.0.33
+    container_name: errand-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${ERRAND_DB_PASSWORD:?Please set ERrand_DB_PASSWORD}
+      MYSQL_DATABASE: nblg_apply
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./src/main/resources/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./src/main/resources/sql/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --default-time-zone=+08:00
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=50
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 256m
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "localhost",
+          "-u",
+          "root",
+          "-p$${MYSQL_ROOT_PASSWORD}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - errand-net
+
+  # ==================== Redis 缓存 ====================
+  redis:
+    image: redis:7.0-alpine
+    container_name: errand-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+        reservations:
+          memory: 64m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - errand-net
+
+  # ==================== RabbitMQ 消息队列 ====================
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: errand-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${ERRAND_RABBITMQ_USERNAME:?Please set ERrand_RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${ERRAND_RABBITMQ_PASSWORD:?Please set ERrand_RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: ${ERRAND_RABBITMQ_VHOST:-/}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 256m
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - errand-net
+
+  # ==================== 后端应用 ====================
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: campus-errand-dispatch:1.3.2
+    container_name: errand-app
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: 9046
+      SERVER_ADDRESS: 0.0.0.0
+      ERRAND_DB_URL: jdbc:mysql://mysql:3306/nblg_apply?allowPublicKeyRetrieval=true&allowMultiQueries=true&useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai
+      ERRAND_DB_USERNAME: root
+      ERRAND_DB_PASSWORD: ${ERRAND_DB_PASSWORD:?Please set ERrand_DB_PASSWORD}
+      ERRAND_REDIS_HOST: redis
+      ERRAND_REDIS_PORT: 6379
+      ERRAND_RABBITMQ_HOST: rabbitmq
+      ERRAND_RABBITMQ_PORT: 5672
+      ERRAND_RABBITMQ_USERNAME: ${ERRAND_RABBITMQ_USERNAME:?Please set ERrand_RABBITMQ_USERNAME}
+      ERRAND_RABBITMQ_PASSWORD: ${ERRAND_RABBITMQ_PASSWORD:?Please set ERrand_RABBITMQ_PASSWORD}
+      ERRAND_RABBITMQ_VHOST: ${ERRAND_RABBITMQ_VHOST:-/}
+      ERRAND_WECHAT_APPID: ${ERRAND_WECHAT_APPID:-}
+      ERRAND_WECHAT_SECRET: ${ERRAND_WECHAT_SECRET:-}
+      TZ: Asia/Shanghai
+    expose:
+      - "9046"
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+        reservations:
+          memory: 384m
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - errand-net
+
+  # ==================== Nginx 反向代理 ====================
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: errand-nginx
+    restart: unless-stopped
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./h5-dist:/usr/share/nginx/html:ro
+      - certbot-www:/var/www/certbot:ro
+      - nginx-logs:/var/log/nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+        reservations:
+          memory: 16m
+    depends_on:
+      - app
+    networks:
+      - errand-net
+
+  # ==================== Certbot（SSL 证书管理，按需运行） ====================
+  certbot:
+    image: certbot/certbot:latest
+    container_name: errand-certbot
+    volumes:
+      - ./nginx/ssl:/etc/letsencrypt:rw
+      - certbot-www:/var/www/certbot:rw
+    networks:
+      - errand-net
+    profiles:
+      - ssl
+
+# ==================== 持久化卷 ====================
+volumes:
+  mysql-data:
+    driver: local
+  redis-data:
+    driver: local
+  rabbitmq-data:
+    driver: local
+  certbot-www:
+    driver: local
+  nginx-logs:
+    driver: local
+
+# ==================== 内部网络 ====================
+networks:
+  errand-net:
+    driver: bridge

@@ -1,0 +1,28 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+
+# Eclipse
+.classpath
+.project
+.settings
+.factorypath
+
+# Mac/Windows
+.DS_Store
+Thumbs.db
+
+# Logs
+/logs/
+*.log
+
+# Env (contains passwords)
+.env

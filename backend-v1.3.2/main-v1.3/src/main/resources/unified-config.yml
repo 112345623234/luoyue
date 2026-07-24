@@ -1,0 +1,138 @@
+server:
+  port: ${SERVER_PORT:9046}
+  address: ${SERVER_ADDRESS:0.0.0.0}
+
+spring:
+  rabbitmq:
+    host: ${ERRAND_RABBITMQ_HOST:localhost}
+    port: ${ERRAND_RABBITMQ_PORT:5672}
+    username: ${ERRAND_RABBITMQ_USERNAME:guest}
+    password: ${ERRAND_RABBITMQ_PASSWORD:guest}
+    virtual-host: ${ERRAND_RABBITMQ_VHOST:/}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 1
+        concurrency: 3
+        max-concurrency: 10
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000
+          multiplier: 2.0
+          max-interval: 10000
+          stateless: true
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+  redis:
+    host: ${ERRAND_REDIS_HOST:localhost}
+    port: ${ERRAND_REDIS_PORT:6379}
+    database: ${ERRAND_REDIS_DATABASE:0}
+    password: ${ERRAND_REDIS_PASSWORD:}
+    lettuce:
+      pool:
+        max-idle: ${ERRAND_REDIS_POOL_MAX_IDLE:3}
+        min-idle: ${ERRAND_REDIS_POOL_MIN_IDLE:2}
+        max-active: ${ERRAND_REDIS_POOL_MAX_ACTIVE:3}
+        max-wait: ${ERRAND_REDIS_POOL_MAX_WAIT:-1ms}
+  jackson:
+    time-zone: ${TZ:Asia/Shanghai}
+  servlet:
+    multipart:
+      max-file-size: ${UPLOAD_MAX_SIZE:5MB}
+      max-request-size: ${UPLOAD_MAX_SIZE:5MB}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${ERRAND_DB_URL:jdbc:mysql://localhost:3306/nblg_apply?allowPublicKeyRetrieval=true&allowMultiQueries=true&useUnicode=true&characterEncoding=UTF-8&useSSL=false}
+    username: ${ERRAND_DB_USERNAME:root}
+    password: ${ERRAND_DB_PASSWORD:}
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      max-active: 4
+      initial-size: 1
+      max-wait: 60000
+      min-idle: 1
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      pool-prepared-statements: true
+      max-open-prepared-statements: 20
+      async-init: true
+      filters: stat,wall
+      connection-properties: druid.stat.mergeSql=true
+
+logging:
+  level:
+    org.example.errand: info
+  config: classpath:logback-spring.xml
+  path: ./logs
+
+mybatis-plus:
+  global-config:
+    db-config:
+      logic-delete-field: is_deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+# 微信小程序配置（预留，待集成微信登录时启用）
+wechat:
+  miniapp:
+    appid: ${ERRAND_WECHAT_APPID:}
+    secret: ${ERRAND_WECHAT_SECRET:}
+
+errand:
+  headers:
+    authorization: Authorization
+    authorization-prefix: "Bearer "
+    idempotency-key: Idempotency-Key
+    request-id: X-Request-Id
+    user-role: X-User-Role
+  token:
+    redis-prefix: "errand:token:"
+    refresh-token-prefix: "errand:refresh_token:"
+    ttl-hours: ${ERRAND_TOKEN_TTL:12}
+    refresh-token-ttl-hours: ${ERRAND_REFRESH_TOKEN_TTL:72}
+  idempotency:
+    redis-prefix: "errand:idem:"
+    ttl-hours: ${ERRAND_IDEM_TTL:24}
+  lock:
+    grab-key-prefix: "errand:lock:grab:"
+    wait-seconds: ${ERRAND_LOCK_WAIT:1}
+    lease-seconds: ${ERRAND_LOCK_LEASE:5}
+  mq:
+    exchange: errand.event.exchange
+    routing-timeout-delay: errand.task.timeout.delay
+    routing-timeout-exec: errand.task.timeout.exec
+    queue-timeout-delay: errand.task.timeout.delay.queue
+    queue-timeout-exec: errand.task.timeout.exec.queue
+  task:
+    list-default-page-size: 20
+    list-max-page-size: 100
+    default-reputation-score: 60
+    match-reputation-weight: 0.7
+    match-distance-weight: 0.3
+    distance-decay-per-km: 10
+  auth:
+    password-policy:
+      min-length: ${ERRAND_PW_MIN_LENGTH:8}
+      require-uppercase: ${ERRAND_PW_REQUIRE_UPPER:true}
+      require-digit: ${ERRAND_PW_REQUIRE_DIGIT:true}
+      bcrypt-strength: ${ERRAND_BCRYPT_STRENGTH:10}
+  rate-limit:
+    redis-prefix: "errand:rate:"
+    login-window-seconds: ${ERRAND_RATE_LOGIN_WINDOW:60}
+    login-max-requests: ${ERRAND_RATE_LOGIN_MAX:10}
+    write-window-seconds: ${ERRAND_RATE_WRITE_WINDOW:60}
+    write-max-requests: ${ERRAND_RATE_WRITE_MAX:30}
+  security:
+    mask-account-enabled: ${ERRAND_MASK_ACCOUNT:true}

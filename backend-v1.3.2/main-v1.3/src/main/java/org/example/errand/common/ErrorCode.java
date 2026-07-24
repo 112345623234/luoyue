@@ -1,0 +1,39 @@
+package org.example.errand.common;
+
+public enum ErrorCode {
+    SUCCESS(0, "OK"),
+    INVALID_PARAM(40001, "INVALID_PARAM"),
+    UNAUTHORIZED(40101, "UNAUTHORIZED"),
+    INVALID_CREDENTIALS(40002, "INVALID_CREDENTIALS"),
+    ACCOUNT_ALREADY_EXISTS(40103, "ACCOUNT_ALREADY_EXISTS"),
+    ACCOUNT_DISABLED(40302, "ACCOUNT_DISABLED"),
+    RUNNER_NOT_APPROVED(40303, "RUNNER_NOT_APPROVED"),
+    FORBIDDEN(40301, "FORBIDDEN"),
+    NOT_FOUND(40401, "NOT_FOUND"),
+    ADMIN_NOT_FOUND(40402, "ADMIN_NOT_FOUND"),
+    TASK_NOT_OPEN(40910, "TASK_NOT_OPEN"),
+    TASK_ALREADY_GRABBED(40911, "TASK_ALREADY_GRABBED"),
+    DUPLICATE_REQUEST(40912, "DUPLICATE_REQUEST"),
+    LOCK_FAILED(40913, "LOCK_FAILED"),
+    RUNNER_APPLY_PENDING(40914, "RUNNER_APPLY_PENDING"),
+    RUNNER_ALREADY_APPROVED(40915, "RUNNER_ALREADY_APPROVED"),
+    ADMIN_ALREADY_EXISTS(40916, "ADMIN_ALREADY_EXISTS"),
+    TOO_MANY_REQUESTS(42901, "TOO_MANY_REQUESTS"),
+    INTERNAL_ERROR(50000, "INTERNAL_ERROR");
+
+    private final int code;
+    private final String message;
+
+    ErrorCode(int code, String message) {
+        this.code = code;
+        this.message = message;
+    }
+
+    public int getCode() {
+        return code;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+}
